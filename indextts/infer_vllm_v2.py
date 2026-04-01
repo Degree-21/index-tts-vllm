@@ -435,11 +435,14 @@ class IndexTTS2:
                                                                        cond.device),
                                                                    ref_mel, style, None, diffusion_steps,
                                                                    inference_cfg_rate=inference_cfg_rate)
-                    vc_target = vc_target[:, :, ref_mel.size(-1):]
+                    # `cfm.inference()` runs under `torch.inference_mode()` and returns
+                    # an inference tensor. Clone it before feeding BigVGAN/weight_norm
+                    # layers, otherwise Conv1d may fail when saving tensors internally.
+                    vc_target = vc_target[:, :, ref_mel.size(-1):].float().clone()
                     s2mel_time += time.perf_counter() - m_start_time
 
                     m_start_time = time.perf_counter()
-                    wav = self.bigvgan(vc_target.float()).squeeze().unsqueeze(0)
+                    wav = self.bigvgan(vc_target).squeeze().unsqueeze(0)
                     bigvgan_time += time.perf_counter() - m_start_time
                     wav = wav.squeeze(1)
 
